@@ -1,0 +1,8 @@
+NHAN-BAN-V2 - GITHUB UPLOAD
+
+This archive contains the contents of Nhan-ban-main.zip at the repository root.
+It preserves the original source and GitHub Actions workflow. It does not include the unverified diagnostic patch.
+
+Create a PUBLIC repository named Nhan-ban-V2, then upload/extract all files and folders from this archive into the repository root. Do not upload this ZIP as a single file.
+
+Keep the old Nhan-ban repository unchanged.
