@@ -1,0 +1,34 @@
+
+name: Import ZIP Source
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+
+      - name: Extract source ZIP
+        run: |
+          mkdir -p /tmp/nbv2
+          unzip -q Nhan-ban-V2-source.zip -d /tmp/nbv2
+          cp -a /tmp/nbv2/. .
+          rm Nhan-ban-V2-source.zip
+
+      - name: Commit source files
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if ! git diff --cached --quiet; then
+            git commit -m "Import Nhan-ban V2 source"
+            git push
+          fi
