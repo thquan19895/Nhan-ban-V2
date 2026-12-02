@@ -20,9 +20,10 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          packages: ''
 
       - name: Install NDK
         run: sdkmanager "ndk;29.0.13846066"
