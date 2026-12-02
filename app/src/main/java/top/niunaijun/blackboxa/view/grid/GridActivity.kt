@@ -28,12 +28,12 @@ import java.util.concurrent.Callable
 import java.util.concurrent.Executors
 import top.niunaijun.blackbox.BlackBoxCore
 
-/** Bản thử: B0 ở khung lớn, B1 và B2 ở khung nhỏ, mỗi bản chạy trên một màn hình ảo. */
+/** Lưới 5 User BlackBox: một khung chính và bốn khung phụ, đồng bộ thao tác từ User 0. */
 class GridActivity : Activity() {
 
     private companion object {
         const val TAG = "NhanBanGrid"
-        const val COPIES = 3
+        const val COPIES = 5
         // Cả 3 màn hình ảo cùng kích thước nên vị trí chạm khớp nhau
         const val WIDTH = 720
         const val HEIGHT = 1280
@@ -85,25 +85,37 @@ class GridActivity : Activity() {
 
         status = TextView(this)
         status.setTextColor(Color.WHITE)
-        status.text = "Bấm Chọn app (app đã thêm vào User 0)"
+        status.text = "Bấm Chọn app (ứng dụng sẽ được cài vào User 0–4)"
         root.addView(status)
 
-        // Khung lớn rộng gấp đôi khung nhỏ, tất cả giữ tỉ lệ 9:16
+        // B0 chiếm nửa màn hình; B1-B4 nằm trong lưới 2x2 bên phải.
+        // Cả 5 khung giữ cùng tỷ lệ 9:16 để tọa độ đồng bộ không bị méo.
         val metrics = resources.displayMetrics
-        val availableWidth = metrics.widthPixels - (8 * density).toInt()
+        val availableWidth = metrics.widthPixels - (24 * density).toInt()
         val availableHeight = metrics.heightPixels - (140 * density).toInt()
-        val bigWidth = minOf(availableWidth * 2 / 3, availableHeight * 9 / 16)
-        val bigHeight = bigWidth * 16 / 9
+        val mainWidth = minOf(availableWidth / 2, availableHeight * 9 / 16)
+        val mainHeight = mainWidth * 16 / 9
+        val smallWidth = mainWidth / 2
+        val smallHeight = mainHeight / 2
         val gap = (2 * density).toInt()
 
         val body = LinearLayout(this)
-        body.addView(frame(slots[0]), cell(bigWidth, bigHeight, gap))
-        val column = LinearLayout(this)
-        column.orientation = LinearLayout.VERTICAL
-        for (slot in slots.drop(1)) {
-            column.addView(frame(slot), cell(bigWidth / 2, bigHeight / 2 - gap, gap))
-        }
-        body.addView(column)
+        body.orientation = LinearLayout.HORIZONTAL
+        body.addView(frame(slots[0]), cell(mainWidth, mainHeight, gap))
+
+        val smallGrid = LinearLayout(this)
+        smallGrid.orientation = LinearLayout.VERTICAL
+        val topRow = LinearLayout(this)
+        topRow.orientation = LinearLayout.HORIZONTAL
+        topRow.addView(frame(slots[1]), cell(smallWidth, smallHeight, gap))
+        topRow.addView(frame(slots[2]), cell(smallWidth, smallHeight, gap))
+        val bottomRow = LinearLayout(this)
+        bottomRow.orientation = LinearLayout.HORIZONTAL
+        bottomRow.addView(frame(slots[3]), cell(smallWidth, smallHeight, gap))
+        bottomRow.addView(frame(slots[4]), cell(smallWidth, smallHeight, gap))
+        smallGrid.addView(topRow)
+        smallGrid.addView(bottomRow)
+        body.addView(smallGrid)
         root.addView(body)
         setContentView(root)
     }
@@ -139,7 +151,10 @@ class GridActivity : Activity() {
                     val manager = getSystemService(DISPLAY_SERVICE) as DisplayManager
                     slot.display = manager.createVirtualDisplay(
                         "NhanBan-B${slot.userId}", WIDTH, HEIGHT, DPI, holder.surface,
-                        DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY
+                        // PUBLIC cho phép Activity được nhúng/mở trên display;
+                        // OWN_CONTENT_ONLY ngăn display phụ phản chiếu màn hình chính.
+                        DisplayManager.VIRTUAL_DISPLAY_FLAG_PUBLIC or
+                            DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY
                     )
                 } catch (e: Exception) {
                     Log.e(TAG, "Khong tao duoc man hinh ao", e)
@@ -174,10 +189,10 @@ class GridActivity : Activity() {
                 runOnUiThread {
                     if (closed) return@runOnUiThread
                     if (apps.isEmpty()) {
-                        status.text = "Hãy thêm app vào User 0 trong BlackBox trước"
+                        status.text = "Chưa có ứng dụng trong User 0. Hãy cài ứng dụng vào BlackBox trước."
                     } else {
                         AlertDialog.Builder(this)
-                            .setTitle("Chọn app mở 3 bản")
+                            .setTitle("Chọn app mở đồng thời 5 User")
                             .setItems(apps.map { it.first }.toTypedArray<CharSequence>()) { _, which ->
                                 open(apps[which].second)
                             }
@@ -199,6 +214,19 @@ class GridActivity : Activity() {
                 packageInGrid?.let { old -> slots.forEach { core.stopPackage(old, it.userId) } }
                 packageInGrid = packageName
                 slots.forEach { slot -> slot.sender.execute { disconnect(slot) } }
+
+                // BlackBox User 0–4 phải được tạo trước khi cài ứng dụng theo từng User.
+                val existingUsers = core.users.map { it.id }.toMutableSet()
+                for (slot in slots) {
+                    if (slot.userId !in existingUsers) {
+                        val created = core.createUser(slot.userId)
+                        if (created == null) {
+                            show("Không tạo được BlackBox User ${slot.userId}")
+                            return@execute
+                        }
+                        existingUsers.add(slot.userId)
+                    }
+                }
 
                 for (slot in slots) {
                     show("Chuẩn bị B${slot.userId}...")
@@ -391,7 +419,7 @@ class GridActivity : Activity() {
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
         AlertDialog.Builder(this)
-            .setMessage("Đóng lưới và tắt cả 3 bản?")
+            .setMessage("Đóng lưới và dừng cả 5 User?")
             .setPositiveButton("Đóng") { _, _ -> finish() }
             .setNegativeButton("Ở lại", null)
             .show()

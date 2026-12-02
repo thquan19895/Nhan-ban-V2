@@ -31,7 +31,7 @@ import top.niunaijun.blackbox.BlackBoxCore
 
 /**
  * Chạy bên trong tiến trình của app được nhân bản.
- * Bản 0 gửi thao tác chạm qua socket nội bộ, bản 1 nhận và phát lại.
+ * Trong chế độ lưới, cả User 0–4 nhận luồng thao tác từ GridActivity qua socket nội bộ.
  */
 object SyncManager {
     private const val TAG = "NhanBanSync"
@@ -47,7 +47,7 @@ object SyncManager {
     @Volatile private var enabled = false
     private var serverStarted = false
     private var gridServerStarted = false
-    private const val GRID_COPIES = 3
+    private const val GRID_COPIES = 5
     private const val ACTION_BACK = -100
 
     private val main = Handler(Looper.getMainLooper())

@@ -296,33 +296,30 @@ public class ActivityStack {
         return 0;
     }
 
-    private int mNhanBanDisplay = -1;
-    private String mNhanBanPackage;
-
-    // NhanBan: mở app vào màn hình ảo của lưới nếu được yêu cầu
+    // NhanBan: mỗi lần khởi chạy chỉ sử dụng displayId đi kèm Intent hiện tại.
+    // Không lưu displayId toàn cục để tránh lần mở sau bị đưa nhầm vào màn hình cũ.
     private void startOnDisplay(Intent shadow, Intent target, String packageName) {
-        int requested = target.getIntExtra("nhanban_display", -1);
-        if (requested > 0) {
-            mNhanBanDisplay = requested;
-            mNhanBanPackage = packageName;
+        int requestedDisplay = target.getIntExtra("nhanban_display", -1);
+        if (requestedDisplay <= 0 || Build.VERSION.SDK_INT < 26) {
+            BlackBoxCore.getContext().startActivity(shadow);
+            return;
         }
-        if (Build.VERSION.SDK_INT >= 26 && mNhanBanDisplay > 0 && packageName.equals(mNhanBanPackage)) {
-            DisplayManager manager = (DisplayManager) BlackBoxCore.getContext().getSystemService(Context.DISPLAY_SERVICE);
-            if (manager.getDisplay(mNhanBanDisplay) == null) {
-                nhanBanLog("khong thay man hinh " + mNhanBanDisplay);
-                mNhanBanDisplay = -1; // lưới đã đóng
-            } else {
-                try {
-                    BlackBoxCore.getContext().startActivity(shadow,
-                            ActivityOptions.makeBasic().setLaunchDisplayId(mNhanBanDisplay).toBundle());
-                    nhanBanLog("da gui lenh mo toi man hinh " + mNhanBanDisplay);
-                } catch (RuntimeException e) {
-                    nhanBanLog("bi chan: " + e);
-                }
-                return;
-            }
+
+        DisplayManager manager = (DisplayManager) BlackBoxCore.getContext()
+                .getSystemService(Context.DISPLAY_SERVICE);
+        if (manager == null || manager.getDisplay(requestedDisplay) == null) {
+            nhanBanLog("khong thay man hinh " + requestedDisplay + " cho " + packageName);
+            return;
         }
-        BlackBoxCore.getContext().startActivity(shadow);
+
+        try {
+            BlackBoxCore.getContext().startActivity(shadow,
+                    ActivityOptions.makeBasic().setLaunchDisplayId(requestedDisplay).toBundle());
+            nhanBanLog("da gui lenh mo " + packageName + " toi man hinh " + requestedDisplay);
+        } catch (RuntimeException e) {
+            nhanBanLog("bi chan khi mo " + packageName + " tren man hinh " + requestedDisplay + ": " + e);
+            Log.e("NhanBanGrid", "Khong mo duoc Activity tren man hinh ao", e);
+        }
     }
 
     private void nhanBanLog(String line) {

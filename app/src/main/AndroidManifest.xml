@@ -55,7 +55,7 @@
         <activity
             android:name=".view.grid.GridActivity"
             android:exported="true"
-            android:label="Lưới 3 bản"
+            android:label="Lưới 5 User"
             android:launchMode="singleTask"
             android:taskAffinity="top.niunaijun.blackbox.grid"
             android:screenOrientation="portrait"
